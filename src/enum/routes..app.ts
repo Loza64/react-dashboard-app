@@ -7,4 +7,5 @@ export enum RoutesEnum {
   ROLES = '/dashboard/roles',
   PERMISSIONS = '/dashboard/permissions',
   SETTINGS = '/dashboard/settings',
+  DEMO = '/demo',
 }
