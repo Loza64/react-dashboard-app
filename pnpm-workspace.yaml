@@ -1,11 +1,3 @@
 allowBuilds:
-  '@swc/core': false
-  esbuild: false
-
-ignoredBuiltDependencies:
-  - '@swc/core'
-  - esbuild
-
-onlyBuiltDependencies:
-  - canvas
-  - core-js
+  '@swc/core': true
+  esbuild: true
