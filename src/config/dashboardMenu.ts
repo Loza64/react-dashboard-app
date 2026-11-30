@@ -1,4 +1,11 @@
-import { Lock, Palette, Shield, Users, type LucideIcon } from 'lucide-react'
+import {
+  Image,
+  Lock,
+  Palette,
+  Shield,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { RoutesEnum } from '@/enum/routes..app'
 
 export interface MenuItem {
@@ -19,4 +26,5 @@ export const DASHBOARD_MENU: MenuItem[] = [
     ],
   },
   { label: 'Apariencia', route: RoutesEnum.SETTINGS, icon: Palette },
+  { label: 'Imágenes', route: RoutesEnum.IMAGES, icon: Image },
 ]

@@ -38,7 +38,7 @@ Panel administrativo en React + TypeScript para gestionar usuarios, roles, permi
 
 ### Requisitos
 
-- Node.js compatible con Vite 7.
+- Node.js 26.13.1 (versión indicada en `.node-version`).
 - pnpm habilitado.
 - Un backend accesible desde el navegador con el contrato de autenticación y CRUD esperado.
 

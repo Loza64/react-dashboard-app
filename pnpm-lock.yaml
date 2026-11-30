@@ -21,7 +21,7 @@ importers:
         specifier: ^1.19.0
         version: 1.19.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       blurhash:
-        specifier: ^2.0.5
+        specifier: 2.0.5
         version: 2.0.5
       clsx:
         specifier: ^2.1.1

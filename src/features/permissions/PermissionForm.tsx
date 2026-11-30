@@ -77,20 +77,16 @@ export function PermissionForm({
 
       {permission && (
         <>
-          <FormField label="Método">
+          <FormField
+            label="Nombre"
+            htmlFor="permission-name"
+            hint="El nombre del permiso no se puede modificar."
+          >
             <input
+              id="permission-name"
               className="field-input"
               type="text"
-              value={permission.method}
-              disabled
-            />
-          </FormField>
-
-          <FormField label="Ruta">
-            <input
-              className="field-input"
-              type="text"
-              value={permission.path}
+              value={permission.name}
               disabled
             />
           </FormField>

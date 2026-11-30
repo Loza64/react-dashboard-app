@@ -8,6 +8,7 @@ export type Path =
   | `/`
   | `/dashboard`
   | `/dashboard/demo`
+  | `/dashboard/images`
   | `/dashboard/permissions`
   | `/dashboard/roles`
   | `/dashboard/settings`
