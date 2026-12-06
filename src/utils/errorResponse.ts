@@ -2,6 +2,19 @@ import type ErrorResponse from '@/sdk/model/response/ErrorResponse'
 import type { AxiosError } from 'axios'
 import { toast } from 'react-toastify'
 
+export function readErrorMessage(message: unknown): string | undefined {
+  if (typeof message === 'string') {
+    return message.trim() || undefined
+  }
+  if (Array.isArray(message)) {
+    return message.map(readErrorMessage).find(Boolean)
+  }
+  if (message && typeof message === 'object') {
+    return Object.values(message).map(readErrorMessage).find(Boolean)
+  }
+  return undefined
+}
+
 export default function errorResponse({
   error,
   alert = true,
@@ -18,12 +31,15 @@ export default function errorResponse({
     'isAxiosError' in error &&
     (error as AxiosError).isAxiosError
   ) {
-    const axiosError = error as AxiosError<Partial<ErrorResponse>>
+    const axiosError = error as AxiosError<{
+      status?: number
+      message?: unknown
+    }>
 
     if (axiosError.response?.data) {
       const data = axiosError.response.data
-      status = data.status ?? 500
-      message = data.message ?? message
+      status = data.status ?? axiosError.response.status ?? 500
+      message = readErrorMessage(data.message) ?? message
     } else if (axiosError.request) {
       status = 0
       message = 'No se pudo conectar con el servidor'

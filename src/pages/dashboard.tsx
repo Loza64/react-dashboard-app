@@ -8,7 +8,7 @@ import { DASHBOARD_MENU, type MenuItem } from '@/config/dashboardMenu'
 import { RoutesEnum } from '@/enum/routes..app'
 import { cn } from '@/lib/utils'
 import { ImageWithBlurHash } from '@/components/ui/ImageWithBlurHash'
-import { ProfilePhotoModal } from '@/features/profile/ProfilePhotoModal'
+import { ProfileModal } from '@/features/profile/ProfileModal'
 import { userInitial } from '@/features/profile/profilePhoto'
 
 function findActiveLabel(
@@ -34,7 +34,7 @@ function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [photoModalOpen, setPhotoModalOpen] = useState(false)
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
 
   const pageTitle = useMemo(
     () => findActiveLabel(DASHBOARD_MENU, location.pathname) ?? 'Dashboard',
@@ -105,9 +105,9 @@ function DashboardLayout() {
           {profile && (
             <button
               type="button"
-              onClick={() => setPhotoModalOpen(true)}
-              title="Cambiar foto de perfil"
-              aria-label="Cambiar foto de perfil"
+              onClick={() => setProfileModalOpen(true)}
+              title="Mi perfil"
+              aria-label="Abrir mi perfil"
               className="group flex cursor-pointer items-center gap-2 rounded-full border-none bg-transparent p-0.5 pr-2 hover:bg-[var(--surface-muted)]"
             >
               <span className="relative inline-flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full bg-[var(--primary-soft)] text-[13px] font-bold text-[var(--primary)] ring-[var(--primary)] group-hover:ring-2">
@@ -132,9 +132,9 @@ function DashboardLayout() {
           <Outlet />
         </main>
 
-        <ProfilePhotoModal
-          open={photoModalOpen}
-          onClose={() => setPhotoModalOpen(false)}
+        <ProfileModal
+          open={profileModalOpen}
+          onClose={() => setProfileModalOpen(false)}
         />
       </div>
     </div>

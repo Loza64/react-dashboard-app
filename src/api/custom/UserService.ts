@@ -1,4 +1,5 @@
 import { SignUpPayload } from '@/models/app/context/SessionType'
+import type { ProfileFormValues } from '@/schemas/profile'
 import User from '@/models/entities/User'
 import { sdkSettings } from '@/sdk/core/SdkSettings'
 import Service from '@/sdk/core/Service'
@@ -40,6 +41,11 @@ export default class UserService extends Service<User> {
 
   public async profile(): Promise<User> {
     const res = await this.axios.get<User>('/auth/profile')
+    return res.data
+  }
+
+  public async updateProfile(payload: ProfileFormValues): Promise<User> {
+    const res = await this.axios.patch<User>('/auth/profile', payload)
     return res.data
   }
 

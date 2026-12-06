@@ -1,14 +1,17 @@
 import { z } from 'zod'
 import type Role from '@/models/entities/Role'
+import {
+  emailRule,
+  personNameRule,
+  strongPasswordRule,
+  usernameRule,
+} from './rules'
 
 export const userFormSchema = z.object({
-  username: z.string().min(1, 'El usuario es obligatorio.'),
-  name: z.string().optional(),
-  surname: z.string().min(1, 'El apellido es obligatorio.'),
-  email: z
-    .string()
-    .min(1, 'El email es obligatorio.')
-    .email('Ingresa un email válido.'),
+  username: usernameRule,
+  name: personNameRule('nombre'),
+  surname: personNameRule('apellido'),
+  email: emailRule,
   password: z.string().optional(),
   blocked: z.boolean(),
   role: z.custom<Role | null>(() => true),
@@ -25,5 +28,6 @@ export function validatePasswordRequiredOnCreate(
   if (!password) {
     return 'La contraseña es obligatoria.'
   }
-  return null
+  const result = strongPasswordRule.safeParse(password)
+  return result.success ? null : result.error.issues[0].message
 }

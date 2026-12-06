@@ -122,7 +122,7 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
         />
       </FormField>
 
-      <FormField label="Nombre" htmlFor="name">
+      <FormField label="Nombre" htmlFor="name" error={errors.name?.message}>
         <input
           id="name"
           className="field-input"

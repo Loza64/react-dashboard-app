@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  emailRule,
+  personNameRule,
+  strongPasswordRule,
+  usernameRule,
+} from './rules'
 
 export const loginSchema = z.object({
   username: z.string().min(1, 'El usuario es obligatorio.'),
@@ -8,16 +14,11 @@ export type LoginFormValues = z.infer<typeof loginSchema>
 
 export const signupSchema = z
   .object({
-    username: z.string().min(1, 'El usuario es obligatorio.'),
-    name: z.string().min(1, 'El nombre es obligatorio.'),
-    surname: z.string().min(1, 'El apellido es obligatorio.'),
-    email: z
-      .string()
-      .min(1, 'El email es obligatorio.')
-      .email('Ingresa un email válido.'),
-    password: z
-      .string()
-      .min(8, 'La contraseña debe tener al menos 8 caracteres.'),
+    username: usernameRule,
+    name: personNameRule('nombre'),
+    surname: personNameRule('apellido'),
+    email: emailRule,
+    password: strongPasswordRule,
     confirmPassword: z.string().min(1, 'Confirma la contraseña.'),
   })
   .refine((data) => data.password === data.confirmPassword, {
