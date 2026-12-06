@@ -1,5 +1,6 @@
 import BaseEntity from '../../sdk/model/entities/BaseEntity'
 import type Role from './Role'
+import type Upload from './Upload'
 
 export default interface User extends BaseEntity {
   username: string
@@ -9,4 +10,5 @@ export default interface User extends BaseEntity {
   password?: string
   blocked: boolean
   role?: Role
+  photo?: Upload | null
 }

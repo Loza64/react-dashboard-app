@@ -7,6 +7,9 @@ import { useSession } from '@/hooks/useSession'
 import { DASHBOARD_MENU, type MenuItem } from '@/config/dashboardMenu'
 import { RoutesEnum } from '@/enum/routes..app'
 import { cn } from '@/lib/utils'
+import { ImageWithBlurHash } from '@/components/ui/ImageWithBlurHash'
+import { ProfilePhotoModal } from '@/features/profile/ProfilePhotoModal'
+import { userInitial } from '@/features/profile/profilePhoto'
 
 function findActiveLabel(
   items: MenuItem[],
@@ -31,6 +34,7 @@ function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [photoModalOpen, setPhotoModalOpen] = useState(false)
 
   const pageTitle = useMemo(
     () => findActiveLabel(DASHBOARD_MENU, location.pathname) ?? 'Dashboard',
@@ -99,20 +103,39 @@ function DashboardLayout() {
           <h1 className="m-0 flex-1 text-[17px] font-semibold">{pageTitle}</h1>
 
           {profile && (
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--primary-soft)] text-[13px] font-bold text-[var(--primary)]">
-                {profile.username.charAt(0).toUpperCase()}
+            <button
+              type="button"
+              onClick={() => setPhotoModalOpen(true)}
+              title="Cambiar foto de perfil"
+              aria-label="Cambiar foto de perfil"
+              className="group flex cursor-pointer items-center gap-2 rounded-full border-none bg-transparent p-0.5 pr-2 hover:bg-[var(--surface-muted)]"
+            >
+              <span className="relative inline-flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full bg-[var(--primary-soft)] text-[13px] font-bold text-[var(--primary)] ring-[var(--primary)] group-hover:ring-2">
+                {profile.photo ? (
+                  <ImageWithBlurHash
+                    src={profile.photo.secureUrl}
+                    blurHash={profile.photo.blurhash ?? undefined}
+                    alt={profile.username}
+                  />
+                ) : (
+                  userInitial(profile)
+                )}
               </span>
               <span className="text-[13px] font-medium text-[var(--text-muted)] max-[560px]:hidden">
                 {profile.username}
               </span>
-            </div>
+            </button>
           )}
         </header>
 
         <main className="w-full flex-1 overflow-y-auto p-6 max-[900px]:p-4">
           <Outlet />
         </main>
+
+        <ProfilePhotoModal
+          open={photoModalOpen}
+          onClose={() => setPhotoModalOpen(false)}
+        />
       </div>
     </div>
   )

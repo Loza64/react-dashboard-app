@@ -43,6 +43,18 @@ export default class UserService extends Service<User> {
     return res.data
   }
 
+  public async updatePhoto(photoId: number): Promise<User> {
+    const res = await this.axios.put<User>('/auth/profile/photo', {
+      id: photoId,
+    })
+    return res.data
+  }
+
+  public async removePhoto(): Promise<User> {
+    const res = await this.axios.delete<User>('/auth/profile/photo')
+    return res.data
+  }
+
   public async logout({
     refreshToken,
   }: {
