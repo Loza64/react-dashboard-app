@@ -356,3 +356,22 @@ git commit -m "feat: describe the change"
 ```
 
 Un commit solo puede crearse si los hooks de Husky y la validación del mensaje se completan correctamente.
+
+## Docker
+
+El dashboard se compila con Node y lo sirve un nginx sin privilegios en el puerto `8080` del contenedor. No publica puertos: se expone a través del nginx global de [docker-containers](https://github.com/Loza64/docker-containers) (`proxy/nginx`) como `http://react-dashboard.localhost`, por la red `proxy_network`.
+
+```text
+Navegador → react-dashboard.localhost → some-nginx → react-dashboard-app:8080   (archivos del dashboard)
+Navegador → api-rbac.localhost        → some-nginx → net-api-rbac:3500          (llamadas a la API)
+```
+
+Requisitos: el nginx global corriendo (crea `proxy_network`) y la API con `http://react-dashboard.localhost` en sus orígenes CORS.
+
+```powershell
+docker compose up -d --build
+```
+
+Las variables `VITE_*` se insertan en el JavaScript **al compilar**, no al arrancar el contenedor: si cambias `VITE_API_SERVICE` o `VITE_SECRET_KEY`, hay que reconstruir la imagen con `--build`. `compose.yaml` fija `VITE_API_SERVICE=http://api-rbac.localhost` y toma `VITE_SECRET_KEY` del `.env`. Todo lo que empieza con `VITE_` termina visible en el navegador, así que no pongas ahí secretos reales.
+
+La imagen compila con `vite build`, sin el lint de `pnpm build`; el lint y la revisión de tipos quedan para el desarrollo y la CI.

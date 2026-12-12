@@ -1,0 +1,12 @@
+.git/
+.github/
+.husky/
+.vscode/
+.idea/
+node_modules/
+dist/
+.env
+.env.*
+.eslintcache
+tsconfig.tsbuildinfo
+*.log
