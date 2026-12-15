@@ -1,5 +1,5 @@
 import { sdkSettings } from '@/sdk/core/SdkSettings'
-import { queryClient, queryKeys } from '@/config/queryClient'
+import { queryClient } from '@/config/queryClient'
 import axios, { type AxiosInstance, type AxiosError } from 'axios'
 import { toast } from 'react-toastify'
 import type SessionResponse from '@/sdk/model/response/SessionResponse'
@@ -15,7 +15,7 @@ export interface AxiosInstanceParams {
 const logout = () => {
   sdkSettings.removeToken()
   sdkSettings.removeRefreshToken()
-  queryClient.setQueryData(queryKeys.session, null)
+  queryClient.clear()
   window.location.href = '/login'
 }
 

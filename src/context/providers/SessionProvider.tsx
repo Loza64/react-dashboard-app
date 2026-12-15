@@ -54,17 +54,19 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
       const refreshToken = settings.refreshToken
       if (refreshToken) {
         await service.logout({ refreshToken })
-        settings.removeRefreshToken()
       }
-      settings.removeToken()
-      queryClient.setQueryData(queryKeys.session, null)
       toast.info('Sesión cerrada correctamente.')
+    } catch (error) {
+      errorResponse({ error })
+    } finally {
+      settings.removeRefreshToken()
+      settings.removeToken()
+      await queryClient.cancelQueries()
+      queryClient.clear()
 
       if (location.pathname !== RoutesEnum.LOGIN) {
         navigate(RoutesEnum.LOGIN, { replace: true })
       }
-    } catch (error) {
-      errorResponse({ error })
     }
   }, [navigate, location.pathname, queryClient])
 
