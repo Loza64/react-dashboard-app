@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import useCrud from '@/hooks/core/useCrud'
+import { isBaseRole, useHierarchy } from '@/hooks/useHierarchy'
 import { roleService, permissionService } from '@/api'
 import Role from '@/models/entities/Role'
 import Permissions from '@/models/entities/Permissions'
@@ -9,6 +10,7 @@ import { FormField } from '@/components/ui/FormField'
 import { Button } from '@/components/ui/Button'
 import { SelectApi } from '@/components/ui/SelectApi'
 import { roleFormSchema, type RoleFormValues } from '@/schemas/role'
+import errorResponse from '@/utils/errorResponse'
 
 export interface RoleFormProps {
   roleId: string | number | null
@@ -21,6 +23,7 @@ const renderPermission = (item: Permissions): string =>
 
 export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
   const crud = useCrud<Role>({ service: roleService, queryKey: 'roles' })
+  const hierarchy = useHierarchy()
   const [formError, setFormError] = useState<string | null>(null)
   const saving = crud.isCreating || crud.isUpdating
   const isEditing = roleId !== null && roleId !== undefined
@@ -28,22 +31,28 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
   const { data: editRole, isLoading: loadingEdit } = crud.useFindById({
     id: roleId ?? '',
   })
+  const fixedLevel = isEditing && isBaseRole(editRole?.name)
+  const originalPermissions = new Set(
+    (editRole?.permissions ?? []).map(({ id }) => id)
+  )
 
   const {
     register,
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors },
   } = useForm<RoleFormValues>({
     resolver: zodResolver(roleFormSchema),
-    defaultValues: { name: '', active: true, permissions: [] },
+    defaultValues: { name: '', level: 0, active: true, permissions: [] },
   })
 
   useEffect(() => {
     if (editRole && isEditing) {
       reset({
         name: editRole.name ?? '',
+        level: editRole.level ?? 0,
         active: editRole.active,
         permissions: editRole.permissions ?? [],
       })
@@ -51,6 +60,13 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
   }, [editRole, isEditing, reset])
 
   const onSubmit = async (values: RoleFormValues) => {
+    if (!fixedLevel && !hierarchy.canManageLevel(values.level)) {
+      setError('level', {
+        message: `Solo puedes asignar niveles de 0 a ${hierarchy.maxAssignableLevel}.`,
+      })
+      return
+    }
+
     setFormError(null)
     const payload: Partial<Role> = {
       name: values.name,
@@ -58,19 +74,18 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
       permissions: values.permissions.map(({ id }) => ({
         id,
       })) as Permissions[],
+      ...(fixedLevel ? {} : { level: values.level }),
     }
 
     try {
       if (isEditing) {
-        await crud.update({ id: roleId, payload })
+        await crud.update({ id: roleId, payload, onForbidden: () => {} })
       } else {
-        await crud.create({ payload: payload as Role })
+        await crud.create({ payload: payload as Role, onForbidden: () => {} })
       }
       onSaved()
-    } catch {
-      setFormError(
-        'No se pudo guardar el rol. Revisa los datos e intenta de nuevo.'
-      )
+    } catch (error) {
+      setFormError(errorResponse({ error, alert: false }).message)
     }
   }
 
@@ -93,7 +108,32 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
         />
       </FormField>
 
-      <FormField label="Permisos">
+      <FormField
+        label="Nivel"
+        htmlFor="role-level"
+        hint={
+          fixedLevel
+            ? 'Es un rol base: su nivel es fijo.'
+            : `Mayor nivel, más autoridad. Puedes asignar de 0 a ${hierarchy.maxAssignableLevel}; tu nivel es ${hierarchy.level}.`
+        }
+        error={errors.level?.message}
+      >
+        <input
+          id="role-level"
+          className="field-input"
+          type="number"
+          min={0}
+          max={hierarchy.maxAssignableLevel}
+          step={1}
+          readOnly={fixedLevel}
+          {...register('level', { valueAsNumber: true })}
+        />
+      </FormField>
+
+      <FormField
+        label="Permisos"
+        hint="Solo puedes otorgar permisos que tú tienes."
+      >
         <Controller
           control={control}
           name="permissions"
@@ -104,6 +144,10 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
               querySearch={(search) => ({ search })}
               queryParams={{ pageSize: 200 }}
               renderOption={renderPermission}
+              isOptionDisabled={(item) =>
+                !hierarchy.hasPermission(item.name) &&
+                !originalPermissions.has(item.id)
+              }
               value={field.value}
               onChange={(value) =>
                 field.onChange(

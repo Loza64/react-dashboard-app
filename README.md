@@ -85,15 +85,18 @@ git add .
 git commit -m "feat: update users table"
 ```
 
-El hook `.husky/pre-commit` vuelve a ejecutar, en orden:
+El hook `.husky/pre-commit` ejecuta:
 
 ```bash
-pnpm lint:fix && pnpm lint-staged && pnpm lint
+pnpm lint-staged && pnpm check-types
 ```
 
-Si ESLint, Prettier, TypeScript o cualquier validación falla, Git cancela el commit y deja visibles los errores.
+- `lint-staged` aplica `eslint --fix` y `prettier --write` **solo a los archivos `.ts` y `.tsx` del commit** y vuelve a agregarlos al stage. Los archivos que no vas a commitear no se tocan.
+- `check-types` corre `tsc --noemit` sobre todo el proyecto, porque un cambio en un archivo puede romper los tipos de otro.
 
-El hook `.husky/commit-msg` exige el formato `tipo: descripción`. Tipos permitidos:
+Si ESLint, Prettier o TypeScript fallan, Git cancela el commit y deja visibles los errores.
+
+El hook `.husky/commit-msg` valida el mensaje con [commitlint](https://commitlint.js.org) usando `commitlint.config.cjs`, que extiende Conventional Commits y agrega el tipo `update`. Formato: `tipo(scope opcional): descripción`. Tipos permitidos:
 
 ```text
 feat, fix, update, docs, style, refactor, test, chore, build, ci, perf, revert
@@ -103,9 +106,14 @@ Ejemplos:
 
 ```text
 feat: add role filters
-fix: handle expired refresh token
-refactor: simplify user service
+fix(auth): handle expired refresh token
+refactor(users): simplify user service
+feat!: change roles payload
 ```
+
+Además del tipo, commitlint revisa que la descripción no esté vacía, no termine en punto y no empiece con mayúscula, y que el encabezado no pase de 100 caracteres.
+
+Los hooks son una ayuda local: se pueden saltar con `git commit --no-verify`. La garantía real debe estar en un pipeline de CI que ejecute `pnpm lint` y el build en cada push o pull request.
 
 ## Arquitectura
 

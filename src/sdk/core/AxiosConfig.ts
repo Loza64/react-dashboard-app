@@ -3,6 +3,7 @@ import { queryClient, queryKeys } from '@/config/queryClient'
 import axios, { type AxiosInstance, type AxiosError } from 'axios'
 import { toast } from 'react-toastify'
 import type SessionResponse from '@/sdk/model/response/SessionResponse'
+import { readErrorMessage } from '@/utils/errorResponse'
 
 const DEFAULT_TIMEOUT_MS = 60_000
 
@@ -73,7 +74,11 @@ const handleForbidden = (error: AxiosError) => {
   if (onForbidden) {
     onForbidden()
   } else {
-    toast.warning('No tienes permiso para realizar esta petición')
+    const data = error.response?.data as { message?: unknown } | undefined
+    toast.warning(
+      readErrorMessage(data?.message) ??
+        'No tienes permiso para realizar esta petición'
+    )
   }
   return Promise.reject(error)
 }

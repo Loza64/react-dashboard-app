@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { Lock, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useFindAll } from '@/hooks/core/useFindAll'
 import useCrud from '@/hooks/core/useCrud'
+import { useHierarchy } from '@/hooks/useHierarchy'
 import { roleService } from '@/api'
 import Role from '@/models/entities/Role'
 import { Toolbar } from '@/components/ui/Toolbar'
@@ -11,6 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Table, type TableColumn } from '@/components/ui/Table'
+import { notifyError } from '@/utils/errorResponse'
 import { RoleForm } from './RoleForm'
 
 const PAGE_SIZE = 10
@@ -27,6 +29,7 @@ export default function RolesList() {
     () => ({
       page,
       pageSize: PAGE_SIZE,
+      sort: 'level,desc',
       ...(search ? { search } : {}),
       ...(showDeleted ? { deleted: true } : {}),
     }),
@@ -44,6 +47,7 @@ export default function RolesList() {
     : null
 
   const crud = useCrud<Role>({ service: roleService, queryKey: 'roles' })
+  const hierarchy = useHierarchy()
 
   const onSearch = (value: string) => {
     setSearch(value)
@@ -73,16 +77,22 @@ export default function RolesList() {
     if (!roleToDelete) {
       return
     }
-    await crud.delete({ id: roleToDelete.id! })
-    setRoleToDelete(null)
+    try {
+      await crud.delete({ id: roleToDelete.id! })
+    } catch (error) {
+      notifyError(error)
+    } finally {
+      setRoleToDelete(null)
+    }
   }
 
   const restore = (role: Role) => {
-    crud.restore({ id: role.id! })
+    crud.restore({ id: role.id! }).catch(notifyError)
   }
 
   const columns: TableColumn<Role>[] = [
     { title: 'Nombre', dataIndex: 'name', key: 'name' },
+    { title: 'Nivel', dataIndex: 'level', key: 'level', width: '80px' },
     {
       title: 'Permisos',
       key: 'permissions',
@@ -104,36 +114,48 @@ export default function RolesList() {
       title: '',
       key: 'actions',
       width: '90px',
-      render: (_v, record) => (
-        <div className="row-actions">
-          {record.deletedAt ? (
-            <Button
-              variant="icon-success"
-              tooltip="Restaurar"
-              onClick={() => restore(record)}
-            >
-              <RotateCw size={15} />
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="icon"
-                tooltip="Editar"
-                onClick={() => openEdit(record)}
-              >
-                <Pencil size={15} />
+      render: (_v, record) => {
+        const lockReason = hierarchy.roleLockReason(record)
+        if (lockReason) {
+          return (
+            <div className="row-actions">
+              <Button variant="icon" tooltip={lockReason} disabled>
+                <Lock size={15} />
               </Button>
+            </div>
+          )
+        }
+        return (
+          <div className="row-actions">
+            {record.deletedAt ? (
               <Button
-                variant="icon-danger"
-                tooltip="Eliminar"
-                onClick={() => remove(record)}
+                variant="icon-success"
+                tooltip="Restaurar"
+                onClick={() => restore(record)}
               >
-                <Trash2 size={15} />
+                <RotateCw size={15} />
               </Button>
-            </>
-          )}
-        </div>
-      ),
+            ) : (
+              <>
+                <Button
+                  variant="icon"
+                  tooltip="Editar"
+                  onClick={() => openEdit(record)}
+                >
+                  <Pencil size={15} />
+                </Button>
+                <Button
+                  variant="icon-danger"
+                  tooltip="Eliminar"
+                  onClick={() => remove(record)}
+                >
+                  <Trash2 size={15} />
+                </Button>
+              </>
+            )}
+          </div>
+        )
+      },
     },
   ]
 

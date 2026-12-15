@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { Lock, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useFindAll } from '@/hooks/core/useFindAll'
 import useCrud from '@/hooks/core/useCrud'
+import { useHierarchy } from '@/hooks/useHierarchy'
 import { userService } from '@/api'
 import User from '@/models/entities/User'
 import { Toolbar } from '@/components/ui/Toolbar'
@@ -11,6 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Table, type TableColumn } from '@/components/ui/Table'
+import { notifyError } from '@/utils/errorResponse'
 import { UserForm } from './UserForm'
 
 const PAGE_SIZE = 10
@@ -44,6 +46,7 @@ export default function UsersList() {
     : null
 
   const crud = useCrud<User>({ service: userService, queryKey: 'users' })
+  const hierarchy = useHierarchy()
 
   const onSearch = (value: string) => {
     setSearch(value)
@@ -73,12 +76,17 @@ export default function UsersList() {
     if (!userToDelete) {
       return
     }
-    await crud.delete({ id: userToDelete.id! })
-    setUserToDelete(null)
+    try {
+      await crud.delete({ id: userToDelete.id! })
+    } catch (error) {
+      notifyError(error)
+    } finally {
+      setUserToDelete(null)
+    }
   }
 
   const restore = (user: User) => {
-    crud.restore({ id: user.id! })
+    crud.restore({ id: user.id! }).catch(notifyError)
   }
 
   const columns: TableColumn<User>[] = [
@@ -93,7 +101,8 @@ export default function UsersList() {
     {
       title: 'Rol',
       key: 'role',
-      render: (_v, record) => record.role?.name ?? '—',
+      render: (_v, record) =>
+        record.role ? `${record.role.name} (${record.role.level})` : '—',
     },
     {
       title: 'Estado',
@@ -111,36 +120,48 @@ export default function UsersList() {
       title: '',
       key: 'actions',
       width: '90px',
-      render: (_v, record) => (
-        <div className="row-actions">
-          {record.deletedAt ? (
-            <Button
-              variant="icon-success"
-              tooltip="Restaurar"
-              onClick={() => restore(record)}
-            >
-              <RotateCw size={15} />
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="icon"
-                tooltip="Editar"
-                onClick={() => openEdit(record)}
-              >
-                <Pencil size={15} />
+      render: (_v, record) => {
+        const lockReason = hierarchy.userLockReason(record)
+        if (lockReason) {
+          return (
+            <div className="row-actions">
+              <Button variant="icon" tooltip={lockReason} disabled>
+                <Lock size={15} />
               </Button>
+            </div>
+          )
+        }
+        return (
+          <div className="row-actions">
+            {record.deletedAt ? (
               <Button
-                variant="icon-danger"
-                tooltip="Eliminar"
-                onClick={() => remove(record)}
+                variant="icon-success"
+                tooltip="Restaurar"
+                onClick={() => restore(record)}
               >
-                <Trash2 size={15} />
+                <RotateCw size={15} />
               </Button>
-            </>
-          )}
-        </div>
-      ),
+            ) : (
+              <>
+                <Button
+                  variant="icon"
+                  tooltip="Editar"
+                  onClick={() => openEdit(record)}
+                >
+                  <Pencil size={15} />
+                </Button>
+                <Button
+                  variant="icon-danger"
+                  tooltip="Eliminar"
+                  onClick={() => remove(record)}
+                >
+                  <Trash2 size={15} />
+                </Button>
+              </>
+            )}
+          </div>
+        )
+      },
     },
   ]
 

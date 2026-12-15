@@ -58,3 +58,11 @@ export default function errorResponse({
 
   return { status, message }
 }
+
+export function notifyError(error: unknown): void {
+  const status = (error as AxiosError | undefined)?.response?.status
+  if (status === 401 || status === 403) {
+    return
+  }
+  errorResponse({ error })
+}

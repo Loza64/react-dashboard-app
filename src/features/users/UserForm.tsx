@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import useCrud from '@/hooks/core/useCrud'
+import { useHierarchy } from '@/hooks/useHierarchy'
 import { userService, roleService } from '@/api'
 import User from '@/models/entities/User'
 import Role from '@/models/entities/Role'
@@ -13,6 +14,7 @@ import {
   validatePasswordRequiredOnCreate,
   type UserFormValues,
 } from '@/schemas/user'
+import errorResponse from '@/utils/errorResponse'
 
 export interface UserFormProps {
   userId: string | number | null
@@ -20,8 +22,11 @@ export interface UserFormProps {
   onCancelled: () => void
 }
 
+const renderRole = (role: Role): string => `${role.name} (nivel ${role.level})`
+
 export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
   const crud = useCrud<User>({ service: userService, queryKey: 'users' })
+  const hierarchy = useHierarchy()
   const [formError, setFormError] = useState<string | null>(null)
   const saving = crud.isCreating || crud.isUpdating
 
@@ -89,15 +94,13 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
 
     try {
       if (isEditing) {
-        await crud.update({ id: userId, payload })
+        await crud.update({ id: userId, payload, onForbidden: () => {} })
       } else {
-        await crud.create({ payload: payload as User })
+        await crud.create({ payload: payload as User, onForbidden: () => {} })
       }
       onSaved()
-    } catch {
-      setFormError(
-        'No se pudo guardar el usuario. Revisa los datos e intenta de nuevo.'
-      )
+    } catch (error) {
+      setFormError(errorResponse({ error, alert: false }).message)
     }
   }
 
@@ -168,7 +171,10 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
         </FormField>
       )}
 
-      <FormField label="Rol">
+      <FormField
+        label="Rol"
+        hint={`Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}).`}
+      >
         <Controller
           control={control}
           name="role"
@@ -176,6 +182,8 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
             <SelectApi<Role>
               service={roleService}
               querySearch={(search) => ({ search })}
+              renderOption={renderRole}
+              isOptionDisabled={(role) => !hierarchy.canManageLevel(role.level)}
               value={field.value}
               onChange={(value) =>
                 field.onChange(

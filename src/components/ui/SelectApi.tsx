@@ -21,6 +21,7 @@ export interface SelectApiProps<T extends BaseEntity> {
   value: T | T[] | null
   onChange: (value: T | T[] | null) => void
   disabled?: boolean
+  isOptionDisabled?: (item: T) => boolean
   id?: string
 }
 
@@ -52,6 +53,7 @@ export function SelectApi<T extends BaseEntity>({
   value,
   onChange,
   disabled = false,
+  isOptionDisabled,
   id,
 }: SelectApiProps<T>) {
   const [hasError, setHasError] = useState(false)
@@ -118,6 +120,7 @@ export function SelectApi<T extends BaseEntity>({
             multiple ? ((next as T[]) ?? []) : ((next as T | null) ?? null)
           )
         }
+        isOptionDisabled={isOptionDisabled}
         getOptionValue={(item) => String(item.id)}
         getOptionLabel={(item) => label(item)}
         placeholder={placeholder}
