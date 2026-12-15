@@ -3,6 +3,8 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import useCrud from '@/hooks/core/useCrud'
 import { isBaseRole, useHierarchy } from '@/hooks/useHierarchy'
+import { usePermissions } from '@/hooks/usePermissions'
+import { permissions } from '@/enum/permission'
 import { roleService, permissionService } from '@/api'
 import Role from '@/models/entities/Role'
 import Permissions from '@/models/entities/Permissions'
@@ -24,6 +26,8 @@ const renderPermission = (item: Permissions): string =>
 export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
   const crud = useCrud<Role>({ service: roleService, queryKey: 'roles' })
   const hierarchy = useHierarchy()
+  const { can } = usePermissions()
+  const canListPermissions = can(permissions.permissions_read)
   const [formError, setFormError] = useState<string | null>(null)
   const saving = crud.isCreating || crud.isUpdating
   const isEditing = roleId !== null && roleId !== undefined
@@ -132,7 +136,11 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
 
       <FormField
         label="Permisos"
-        hint="Solo puedes otorgar permisos que tú tienes."
+        hint={
+          canListPermissions
+            ? 'Solo puedes otorgar permisos que tú tienes.'
+            : 'Tu rol necesita el permiso "Ver permisos" para asignarlos.'
+        }
       >
         <Controller
           control={control}
@@ -144,6 +152,7 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
               querySearch={(search) => ({ search })}
               queryParams={{ pageSize: 200 }}
               renderOption={renderPermission}
+              disabled={!canListPermissions}
               isOptionDisabled={(item) =>
                 !hierarchy.hasPermission(item.name) &&
                 !originalPermissions.has(item.id)

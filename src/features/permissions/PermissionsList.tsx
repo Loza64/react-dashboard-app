@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Table, type TableColumn } from '@/components/ui/Table'
+import { usePermissions } from '@/hooks/usePermissions'
+import { permissions as permissionKeys } from '@/enum/permission'
 import { PermissionForm } from './PermissionForm'
 
 const PAGE_SIZE = 10
@@ -19,6 +21,8 @@ export default function PermissionsList() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingPermission, setEditingPermission] =
     useState<Permissions | null>(null)
+  const { can } = usePermissions()
+  const canManage = can(permissionKeys.roles_manage)
 
   const queryParams = useMemo(
     () => ({ page, pageSize: PAGE_SIZE, ...(search ? { search } : {}) }),
@@ -50,7 +54,7 @@ export default function PermissionsList() {
     setEditingPermission(null)
   }
 
-  const columns: TableColumn<Permissions>[] = [
+  const baseColumns: TableColumn<Permissions>[] = [
     {
       title: 'Nombre',
       key: 'name',
@@ -63,23 +67,26 @@ export default function PermissionsList() {
       render: (value) =>
         value === null || value === undefined ? 'N/A' : String(value),
     },
-    {
-      title: '',
-      key: 'actions',
-      width: '60px',
-      render: (_v, record) => (
-        <div className="row-actions">
-          <Button
-            variant="icon"
-            tooltip="Editar título"
-            onClick={() => openEdit(record)}
-          >
-            <Pencil size={15} />
-          </Button>
-        </div>
-      ),
-    },
   ]
+
+  const actionsColumn: TableColumn<Permissions> = {
+    title: '',
+    key: 'actions',
+    width: '60px',
+    render: (_v, record) => (
+      <div className="row-actions">
+        <Button
+          variant="icon"
+          tooltip="Editar título"
+          onClick={() => openEdit(record)}
+        >
+          <Pencil size={15} />
+        </Button>
+      </div>
+    ),
+  }
+
+  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns
 
   return (
     <div>

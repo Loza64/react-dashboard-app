@@ -3,6 +3,8 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import useCrud from '@/hooks/core/useCrud'
 import { useHierarchy } from '@/hooks/useHierarchy'
+import { usePermissions } from '@/hooks/usePermissions'
+import { permissions } from '@/enum/permission'
 import { userService, roleService } from '@/api'
 import User from '@/models/entities/User'
 import Role from '@/models/entities/Role'
@@ -27,6 +29,8 @@ const renderRole = (role: Role): string => `${role.name} (nivel ${role.level})`
 export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
   const crud = useCrud<User>({ service: userService, queryKey: 'users' })
   const hierarchy = useHierarchy()
+  const { can } = usePermissions()
+  const canListRoles = can(permissions.roles_read)
   const [formError, setFormError] = useState<string | null>(null)
   const saving = crud.isCreating || crud.isUpdating
 
@@ -173,7 +177,11 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
 
       <FormField
         label="Rol"
-        hint={`Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}).`}
+        hint={
+          canListRoles
+            ? `Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}).`
+            : 'Tu rol necesita el permiso "Ver roles" para elegir un rol.'
+        }
       >
         <Controller
           control={control}
@@ -183,6 +191,7 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
               service={roleService}
               querySearch={(search) => ({ search })}
               renderOption={renderRole}
+              disabled={!canListRoles}
               isOptionDisabled={(role) => !hierarchy.canManageLevel(role.level)}
               value={field.value}
               onChange={(value) =>

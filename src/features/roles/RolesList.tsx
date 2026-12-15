@@ -3,6 +3,8 @@ import { Lock, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useFindAll } from '@/hooks/core/useFindAll'
 import useCrud from '@/hooks/core/useCrud'
 import { useHierarchy } from '@/hooks/useHierarchy'
+import { usePermissions } from '@/hooks/usePermissions'
+import { permissions } from '@/enum/permission'
 import { roleService } from '@/api'
 import Role from '@/models/entities/Role'
 import { Toolbar } from '@/components/ui/Toolbar'
@@ -48,6 +50,8 @@ export default function RolesList() {
 
   const crud = useCrud<Role>({ service: roleService, queryKey: 'roles' })
   const hierarchy = useHierarchy()
+  const { can } = usePermissions()
+  const canManage = can(permissions.roles_manage)
 
   const onSearch = (value: string) => {
     setSearch(value)
@@ -90,7 +94,7 @@ export default function RolesList() {
     crud.restore({ id: role.id! }).catch(notifyError)
   }
 
-  const columns: TableColumn<Role>[] = [
+  const baseColumns: TableColumn<Role>[] = [
     { title: 'Nombre', dataIndex: 'name', key: 'name' },
     { title: 'Nivel', dataIndex: 'level', key: 'level', width: '80px' },
     {
@@ -110,63 +114,68 @@ export default function RolesList() {
           <Badge variant="danger">Inactivo</Badge>
         ),
     },
-    {
-      title: '',
-      key: 'actions',
-      width: '90px',
-      render: (_v, record) => {
-        const lockReason = hierarchy.roleLockReason(record)
-        if (lockReason) {
-          return (
-            <div className="row-actions">
-              <Button variant="icon" tooltip={lockReason} disabled>
-                <Lock size={15} />
-              </Button>
-            </div>
-          )
-        }
+  ]
+
+  const actionsColumn: TableColumn<Role> = {
+    title: '',
+    key: 'actions',
+    width: '90px',
+    render: (_v, record) => {
+      const lockReason = hierarchy.roleLockReason(record)
+      if (lockReason) {
         return (
           <div className="row-actions">
-            {record.deletedAt ? (
-              <Button
-                variant="icon-success"
-                tooltip="Restaurar"
-                onClick={() => restore(record)}
-              >
-                <RotateCw size={15} />
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="icon"
-                  tooltip="Editar"
-                  onClick={() => openEdit(record)}
-                >
-                  <Pencil size={15} />
-                </Button>
-                <Button
-                  variant="icon-danger"
-                  tooltip="Eliminar"
-                  onClick={() => remove(record)}
-                >
-                  <Trash2 size={15} />
-                </Button>
-              </>
-            )}
+            <Button variant="icon" tooltip={lockReason} disabled>
+              <Lock size={15} />
+            </Button>
           </div>
         )
-      },
+      }
+      return (
+        <div className="row-actions">
+          {record.deletedAt ? (
+            <Button
+              variant="icon-success"
+              tooltip="Restaurar"
+              onClick={() => restore(record)}
+            >
+              <RotateCw size={15} />
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="icon"
+                tooltip="Editar"
+                onClick={() => openEdit(record)}
+              >
+                <Pencil size={15} />
+              </Button>
+              <Button
+                variant="icon-danger"
+                tooltip="Eliminar"
+                onClick={() => remove(record)}
+              >
+                <Trash2 size={15} />
+              </Button>
+            </>
+          )}
+        </div>
+      )
     },
-  ]
+  }
+
+  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns
 
   return (
     <>
       <Toolbar
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            <Plus size={16} />
-            Nuevo rol
-          </Button>
+          canManage && (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus size={16} />
+              Nuevo rol
+            </Button>
+          )
         }
       >
         <SearchBox

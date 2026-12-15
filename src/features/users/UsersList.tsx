@@ -3,6 +3,8 @@ import { Lock, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useFindAll } from '@/hooks/core/useFindAll'
 import useCrud from '@/hooks/core/useCrud'
 import { useHierarchy } from '@/hooks/useHierarchy'
+import { usePermissions } from '@/hooks/usePermissions'
+import { permissions } from '@/enum/permission'
 import { userService } from '@/api'
 import User from '@/models/entities/User'
 import { Toolbar } from '@/components/ui/Toolbar'
@@ -47,6 +49,8 @@ export default function UsersList() {
 
   const crud = useCrud<User>({ service: userService, queryKey: 'users' })
   const hierarchy = useHierarchy()
+  const { can } = usePermissions()
+  const canManage = can(permissions.users_manage)
 
   const onSearch = (value: string) => {
     setSearch(value)
@@ -89,7 +93,7 @@ export default function UsersList() {
     crud.restore({ id: user.id! }).catch(notifyError)
   }
 
-  const columns: TableColumn<User>[] = [
+  const baseColumns: TableColumn<User>[] = [
     { title: 'Usuario', dataIndex: 'username', key: 'username' },
     {
       title: 'Nombre',
@@ -116,63 +120,68 @@ export default function UsersList() {
           <Badge variant="success">Activo</Badge>
         ),
     },
-    {
-      title: '',
-      key: 'actions',
-      width: '90px',
-      render: (_v, record) => {
-        const lockReason = hierarchy.userLockReason(record)
-        if (lockReason) {
-          return (
-            <div className="row-actions">
-              <Button variant="icon" tooltip={lockReason} disabled>
-                <Lock size={15} />
-              </Button>
-            </div>
-          )
-        }
+  ]
+
+  const actionsColumn: TableColumn<User> = {
+    title: '',
+    key: 'actions',
+    width: '90px',
+    render: (_v, record) => {
+      const lockReason = hierarchy.userLockReason(record)
+      if (lockReason) {
         return (
           <div className="row-actions">
-            {record.deletedAt ? (
-              <Button
-                variant="icon-success"
-                tooltip="Restaurar"
-                onClick={() => restore(record)}
-              >
-                <RotateCw size={15} />
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="icon"
-                  tooltip="Editar"
-                  onClick={() => openEdit(record)}
-                >
-                  <Pencil size={15} />
-                </Button>
-                <Button
-                  variant="icon-danger"
-                  tooltip="Eliminar"
-                  onClick={() => remove(record)}
-                >
-                  <Trash2 size={15} />
-                </Button>
-              </>
-            )}
+            <Button variant="icon" tooltip={lockReason} disabled>
+              <Lock size={15} />
+            </Button>
           </div>
         )
-      },
+      }
+      return (
+        <div className="row-actions">
+          {record.deletedAt ? (
+            <Button
+              variant="icon-success"
+              tooltip="Restaurar"
+              onClick={() => restore(record)}
+            >
+              <RotateCw size={15} />
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="icon"
+                tooltip="Editar"
+                onClick={() => openEdit(record)}
+              >
+                <Pencil size={15} />
+              </Button>
+              <Button
+                variant="icon-danger"
+                tooltip="Eliminar"
+                onClick={() => remove(record)}
+              >
+                <Trash2 size={15} />
+              </Button>
+            </>
+          )}
+        </div>
+      )
     },
-  ]
+  }
+
+  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns
 
   return (
     <>
       <Toolbar
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            <Plus size={16} />
-            Nuevo usuario
-          </Button>
+          canManage && (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus size={16} />
+              Nuevo usuario
+            </Button>
+          )
         }
       >
         <SearchBox

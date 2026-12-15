@@ -111,7 +111,7 @@ export function SelectApi<T extends BaseEntity>({
         isMulti={multiple}
         isClearable
         hideSelectedOptions={false}
-        defaultOptions
+        defaultOptions={!disabled}
         cacheOptions
         loadOptions={loadOptions}
         value={selectValue}

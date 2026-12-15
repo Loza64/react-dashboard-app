@@ -4,7 +4,12 @@ import { LogOut, Menu } from 'lucide-react'
 import { RequireAuth } from '@/components/guards/RequireAuth'
 import { SidebarMenu } from '@/components/ui/SidebarMenu'
 import { useSession } from '@/hooks/useSession'
-import { DASHBOARD_MENU, type MenuItem } from '@/config/dashboardMenu'
+import {
+  DASHBOARD_MENU,
+  filterMenu,
+  type MenuItem,
+} from '@/config/dashboardMenu'
+import { usePermissions } from '@/hooks/usePermissions'
 import { RoutesEnum } from '@/enum/routes..app'
 import { cn } from '@/lib/utils'
 import { ImageWithBlurHash } from '@/components/ui/ImageWithBlurHash'
@@ -35,6 +40,8 @@ function DashboardLayout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileModalOpen, setProfileModalOpen] = useState(false)
+  const { can } = usePermissions()
+  const menu = useMemo(() => filterMenu(DASHBOARD_MENU, can), [can])
 
   const pageTitle = useMemo(
     () => findActiveLabel(DASHBOARD_MENU, location.pathname) ?? 'Dashboard',
@@ -72,7 +79,7 @@ function DashboardLayout() {
 
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
           <SidebarMenu
-            items={DASHBOARD_MENU}
+            items={menu}
             currentPath={location.pathname}
             onNavigate={() => setSidebarOpen(false)}
           />
