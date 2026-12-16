@@ -36,10 +36,10 @@ export default function errorResponse({
       message?: unknown
     }>
 
-    if (axiosError.response?.data) {
+    if (axiosError.response) {
       const data = axiosError.response.data
-      status = data.status ?? axiosError.response.status ?? 500
-      message = readErrorMessage(data.message) ?? message
+      status = data?.status ?? axiosError.response.status ?? 500
+      message = readErrorMessage(data?.message) ?? message
     } else if (axiosError.request) {
       status = 0
       message = 'No se pudo conectar con el servidor'

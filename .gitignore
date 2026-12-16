@@ -29,3 +29,9 @@ dist-ssr
 tsconfig.tsbuildinfo
 
 .eslintcache
+
+# Tests
+coverage
+playwright-report
+test-results
+blob-report

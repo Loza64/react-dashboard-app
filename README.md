@@ -70,7 +70,11 @@ VITE_SECRET_KEY=valor-de-configuracion-local
 | `pnpm preview` | Sirve localmente el build generado. |
 | `pnpm lint` | Ejecuta type-check, ESLint sin warnings y Prettier check. |
 | `pnpm lint:fix` | Corrige ESLint y formatea TypeScript. |
-| `pnpm check-types` | Ejecuta `tsc --noemit`. |
+| `pnpm check-types` | Revisa los tipos de `src` y de `e2e` con `tsc --noemit`. |
+| `pnpm test` | Ejecuta las pruebas unitarias y de componentes con Vitest. |
+| `pnpm test:watch` | Vitest en modo observador, para desarrollar. |
+| `pnpm test:coverage` | Pruebas con reporte de cobertura en `coverage/`. |
+| `pnpm test:e2e` | Pruebas end-to-end con Playwright contra el stack de Docker. |
 | `pnpm eslint` | Ejecuta ESLint con cache y `--max-warnings=0`. |
 | `pnpm prettier:check` | Comprueba el formato sin modificar archivos. |
 | `pnpm prettier:fix` | Aplica el formato Prettier. |
@@ -88,13 +92,14 @@ git commit -m "feat: update users table"
 El hook `.husky/pre-commit` ejecuta:
 
 ```bash
-pnpm lint-staged && pnpm check-types
+pnpm lint-staged && pnpm check-types && pnpm test
 ```
 
 - `lint-staged` aplica `eslint --fix` y `prettier --write` **solo a los archivos `.ts` y `.tsx` del commit** y vuelve a agregarlos al stage. Los archivos que no vas a commitear no se tocan.
 - `check-types` corre `tsc --noemit` sobre todo el proyecto, porque un cambio en un archivo puede romper los tipos de otro.
+- `test` corre las pruebas de Vitest (unos segundos). Las E2E no corren en el commit porque necesitan el stack levantado.
 
-Si ESLint, Prettier o TypeScript fallan, Git cancela el commit y deja visibles los errores.
+Si ESLint, Prettier, TypeScript o alguna prueba fallan, Git cancela el commit y deja visibles los errores.
 
 El hook `.husky/commit-msg` valida el mensaje con [commitlint](https://commitlint.js.org) usando `commitlint.config.cjs`, que extiende Conventional Commits y agrega el tipo `update`. Formato: `tipo(scope opcional): descripción`. Tipos permitidos:
 
@@ -351,13 +356,52 @@ Si el backend usa nombres o envoltorios diferentes, adapta los tipos del SDK o e
 - Las variables `VITE_*` son públicas en producción.
 - `src/router.ts` es generado y queda excluido de ESLint para no romperse cuando Generouted regenere la cabecera.
 - Los reintentos de React Query están desactivados globalmente; cada flujo debe decidir explícitamente si necesita reintentar.
-- No existe una capa de tests automatizados configurada en los scripts actuales; `pnpm lint` y `pnpm build` cubren calidad estática, no comportamiento end-to-end.
+
+## Pruebas
+
+### Unitarias y de componentes (Vitest)
+
+Vitest con jsdom, Testing Library y [MSW](https://mswjs.io) para simular la API sin levantarla. La configuración está en `vitest.config.ts` y el entorno común en `src/test/`:
+
+| Archivo | Para qué |
+| --- | --- |
+| `src/test/setup.ts` | Matchers de jest-dom, servidor MSW y limpieza entre pruebas (token, caché de React Query) |
+| `src/test/server.ts` | Servidor MSW; cada prueba registra sus respuestas con `server.use(...)`. Una petición sin respuesta registrada hace fallar la prueba. |
+| `src/test/render.tsx` | `renderWithProviders`: React Query, router y una sesión simulada con el perfil y permisos que necesite la prueba |
+| `src/test/factories.ts` | Constructores de permisos, roles, usuarios y perfiles (`profileWith([...permisos])`) |
+
+Las pruebas viven junto al código que prueban (`*.test.ts` / `*.test.tsx`) y cubren:
+
+- **Sesión y SDK**: Bearer en cada petición, refresh ante un 401 y reintento, un solo refresh para varias peticiones simultáneas, lock entre pestañas, cierre de sesión si el refresh falla, avisos de 403, endpoints de sesión sin refresh, recuperación de la sesión al recargar y logout que limpia token y caché.
+- **Permisos y jerarquía**: menú filtrado, pantalla inicial según permisos, guards de rutas, botones y columnas según `*.manage`, candados por nivel, selectores ocultos sin permiso de lectura y payloads que no tocan lo que no se ve.
+- **Formularios y validación**: esquemas de zod, rango de niveles, roles base y errores de la API mostrados en el formulario.
+
+En las pruebas, Axios usa el adaptador `fetch` (en `setup.ts`) porque MSW intercepta `fetch`; los interceptores probados son los mismos que en el navegador. La variable `VITE_API_SERVICE` de las pruebas es `http://api.test`.
+
+### End-to-end (Playwright)
+
+Las pruebas de `e2e/` usan un Chromium real contra el stack de Docker (nginx, dashboard, API y Oracle) y comprueban lo que solo se ve en un navegador: la cookie `HttpOnly` del refresh token, que no haya tokens en el storage, que la sesión sobreviva a una recarga con rotación de la cookie, el logout y las vistas de un rol de solo lectura (que la prueba crea por la API y borra al terminar).
+
+```powershell
+pnpm exec playwright install chromium   # una sola vez
+$env:E2E_PASSWORD = "<contraseña del super admin>"
+pnpm test:e2e
+```
+
+| Variable | Por defecto |
+| --- | --- |
+| `E2E_BASE_URL` | `http://react-dashboard.localhost` |
+| `E2E_USERNAME` | `superadmin` |
+| `E2E_PASSWORD` | Sin valor: las pruebas se omiten si no se define |
+
+El reporte HTML queda en `playwright-report/` (`pnpm exec playwright show-report`). Ante un fallo se guardan la traza y una captura en `test-results/`.
 
 ## Checklist antes de abrir un PR
 
 ```bash
 pnpm lint:fix
 pnpm lint
+pnpm test
 pnpm build
 git diff --check
 git add .
