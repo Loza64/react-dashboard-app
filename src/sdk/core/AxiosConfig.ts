@@ -12,32 +12,45 @@ export interface AxiosInstanceParams {
   initPath: string
 }
 
+const REFRESH_LOCK = 'rbac-refresh-session'
+const SESSION_ENDPOINTS = ['/auth/login', '/auth/signup', '/auth/logout']
+
 const logout = () => {
   sdkSettings.removeToken()
-  sdkSettings.removeRefreshToken()
   queryClient.clear()
   window.location.href = '/login'
 }
 
+const withRefreshLock = async (
+  task: () => Promise<string>
+): Promise<string> => {
+  if (typeof navigator === 'undefined' || !navigator.locks) {
+    return task()
+  }
+  let token = ''
+  await navigator.locks.request(REFRESH_LOCK, async () => {
+    token = await task()
+  })
+  return token
+}
+
 let refreshPromise: Promise<string> | null = null
 
-const refreshAccessToken = (origin: string): Promise<string> => {
+export const refreshAccessToken = (
+  origin: string = sdkSettings.apiService
+): Promise<string> => {
   if (refreshPromise) {
     return refreshPromise
   }
-  refreshPromise = (async () => {
-    const refreshToken = sdkSettings.refreshToken
-    if (!refreshToken) {
-      throw new Error('No refresh token available')
-    }
+  refreshPromise = withRefreshLock(async () => {
     const { data } = await axios.post<SessionResponse>(
       `${origin}/api/auth/refresh`,
-      { refreshToken }
+      null,
+      { withCredentials: true, timeout: DEFAULT_TIMEOUT_MS }
     )
     sdkSettings.token = data.token
-    sdkSettings.refreshToken = data.refreshToken
     return data.token
-  })().finally(() => {
+  }).finally(() => {
     refreshPromise = null
   })
 
@@ -50,7 +63,10 @@ const handleUnauthorized = async (
   instance: AxiosInstance
 ) => {
   const originalRequest = error.config!
-  if (originalRequest.isRetryAfterRefresh) {
+  const isSessionEndpoint = SESSION_ENDPOINTS.some((endpoint) =>
+    originalRequest.url?.startsWith(endpoint)
+  )
+  if (originalRequest.isRetryAfterRefresh || isSessionEndpoint) {
     return Promise.reject(error)
   }
   originalRequest.isRetryAfterRefresh = true
@@ -121,6 +137,7 @@ export const AxiosConfig = ({
   const instance = axios.create({
     baseURL: `${origin}/${initPath}`,
     timeout: DEFAULT_TIMEOUT_MS,
+    withCredentials: true,
   })
   attachRequestInterceptor(instance)
   attachResponseInterceptor(instance, origin)

@@ -61,11 +61,7 @@ export default class UserService extends Service<User> {
     return res.data
   }
 
-  public async logout({
-    refreshToken,
-  }: {
-    refreshToken: string
-  }): Promise<void> {
-    await this.axios.post<void>('/auth/logout', { refreshToken })
+  public async logout(): Promise<void> {
+    await this.axios.post<void>('/auth/logout')
   }
 }

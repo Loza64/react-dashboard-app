@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VITE_API_SERVICE: http://api-rbac.localhost
+        VITE_API_SERVICE: http://react-dashboard.localhost
         VITE_SECRET_KEY: ${VITE_SECRET_KEY}
     container_name: react-dashboard-app
     restart: unless-stopped

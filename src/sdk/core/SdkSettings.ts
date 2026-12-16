@@ -1,14 +1,10 @@
-type StorageLocal = {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-  removeItem(key: string): void
-}
+const LEGACY_STORAGE_KEYS = ['token', 'refreshToken']
 
 export default class SdkSettings {
-  private storage: StorageLocal
+  private accessToken: string | null = null
 
-  constructor(storage: StorageLocal = localStorage) {
-    this.storage = storage
+  constructor() {
+    this.clearLegacyStorage()
   }
 
   get apiService(): string {
@@ -24,44 +20,15 @@ export default class SdkSettings {
   }
 
   set token(value: string) {
-    try {
-      this.storage.setItem('token', value)
-    } catch (err) {
-      console.warn('Failed to set token in storage', err)
-    }
+    this.accessToken = value
   }
 
   get token(): string | null {
-    const token = this.storage.getItem('token')
-    return token
+    return this.accessToken
   }
 
   removeToken() {
-    try {
-      this.storage.removeItem('token')
-    } catch (err) {
-      console.warn('Failed to remove token from storage', err)
-    }
-  }
-
-  set refreshToken(value: string) {
-    try {
-      this.storage.setItem('refreshToken', value)
-    } catch (err) {
-      console.warn('Failed to set refreshToken in storage', err)
-    }
-  }
-
-  get refreshToken(): string | null {
-    return this.storage.getItem('refreshToken')
-  }
-
-  removeRefreshToken() {
-    try {
-      this.storage.removeItem('refreshToken')
-    } catch (err) {
-      console.warn('Failed to remove refreshToken from storage', err)
-    }
+    this.accessToken = null
   }
 
   get secretKey(): string {
@@ -73,6 +40,14 @@ export default class SdkSettings {
       return key
     } catch {
       throw new Error('Failed to get secretKey from environment')
+    }
+  }
+
+  private clearLegacyStorage() {
+    try {
+      LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key))
+    } catch {
+      return
     }
   }
 }

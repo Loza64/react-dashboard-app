@@ -1,10 +1,11 @@
-import { type ReactNode, useCallback } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { SessionContext } from '../SessionContext'
 import { sdkSettings } from '@/sdk/core/SdkSettings'
+import { refreshAccessToken } from '@/sdk/core/AxiosConfig'
 import { queryKeys } from '@/config/queryClient'
 import { userService } from '@/api'
 import SessionResponse from '@/sdk/model/response/SessionResponse'
@@ -21,7 +22,18 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const queryClient = useQueryClient()
 
-  const token = settings.token
+  const [restored, setRestored] = useState(() => !!settings.token)
+
+  useEffect(() => {
+    if (restored) {
+      return
+    }
+    refreshAccessToken()
+      .catch(() => undefined)
+      .finally(() => setRestored(true))
+  }, [restored])
+
+  const token = restored ? settings.token : null
 
   const { data: profile, isLoading: profileLoading } = useQuery<User>({
     queryKey: queryKeys.session,
@@ -40,9 +52,8 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
   })
 
   const saveSession = useCallback(
-    ({ token, data, refreshToken }: SessionResponse) => {
+    ({ token, data }: SessionResponse) => {
       settings.token = token
-      settings.refreshToken = refreshToken
       queryClient.setQueryData(queryKeys.session, data)
       navigate(RoutesEnum.DASHBOARD, { replace: true })
     },
@@ -51,15 +62,11 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      const refreshToken = settings.refreshToken
-      if (refreshToken) {
-        await service.logout({ refreshToken })
-      }
+      await service.logout()
       toast.info('Sesión cerrada correctamente.')
     } catch (error) {
       errorResponse({ error })
     } finally {
-      settings.removeRefreshToken()
       settings.removeToken()
       await queryClient.cancelQueries()
       queryClient.clear()
@@ -83,7 +90,7 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
     },
   }
 
-  if (profileLoading && token) {
+  if (!restored || (profileLoading && token)) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-sm text-(--text-muted)">
         Cargando sesión...

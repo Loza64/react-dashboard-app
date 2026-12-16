@@ -22,7 +22,7 @@ Panel administrativo en React + TypeScript para gestionar usuarios, roles, permi
 ## Capacidades
 
 - Inicio de sesión, registro, consulta de perfil y cierre de sesión.
-- Persistencia de token y refresh token en `localStorage`.
+- Access token solo en memoria y refresh token en una cookie `HttpOnly` gestionada por la API; la sesión se recupera al recargar la página.
 - Renovación automática del access token ante respuestas `401`.
 - Protección de rutas para usuarios autenticados y visitantes.
 - Gestión CRUD de usuarios, roles y permisos.
@@ -57,7 +57,7 @@ VITE_API_SERVICE=https://api.example.com
 VITE_SECRET_KEY=valor-de-configuracion-local
 ```
 
-`VITE_API_SERVICE` es el origen del backend. `VITE_SECRET_KEY` se usa para cifrar datos persistidos por `useRecoilStorage`.
+`VITE_API_SERVICE` es el origen del backend. En desarrollo usa `http://localhost:3500` (la API corriendo en tu máquina); `localhost:5173` y `localhost:3500` son el mismo sitio, así que la cookie de sesión funciona. No uses `http://api-rbac.localhost` desde `localhost:5173`: son sitios distintos y el navegador no enviaría la cookie. `VITE_SECRET_KEY` se usa para cifrar datos persistidos por `useRecoilStorage`.
 
 > Importante: cualquier variable `VITE_*` forma parte del bundle del navegador. `VITE_SECRET_KEY` no debe tratarse como un secreto criptográfico ni como una frontera de seguridad. La autorización real debe vivir en el backend; el cifrado local solo protege el estado frente a una lectura casual del storage.
 
@@ -336,7 +336,7 @@ No dupliques clientes Axios ni lógica de invalidación: la responsabilidad de t
 El frontend asume:
 
 - Respuestas de listado compatibles con `PaginationResponse<T>`.
-- Respuestas de sesión con token, refresh token y usuario autenticado.
+- Respuestas de sesión con `token` y `data` (usuario autenticado); el refresh token llega en una cookie `HttpOnly`.
 - Recursos `users`, `roles` y `permissions` con operaciones CRUD.
 - Códigos HTTP `401` para sesión inválida y `403` para permisos insuficientes.
 - Endpoint de refresh compatible con `/api/auth/refresh`.
@@ -346,7 +346,8 @@ Si el backend usa nombres o envoltorios diferentes, adapta los tipos del SDK o e
 ## Decisiones y límites conocidos
 
 - El build exige type-check, ESLint sin warnings y formato Prettier antes de ejecutar Vite.
-- El estado de sesión se guarda en `localStorage`; para un contexto de mayor sensibilidad conviene migrar a cookies `HttpOnly`, `Secure` y `SameSite` gestionadas por el backend.
+- El access token vive solo en memoria (`SdkSettings`) y el refresh token en una cookie `HttpOnly`, `Secure` y `SameSite=Strict` que JavaScript no puede leer. Al recargar la página, `SessionProvider` llama a `/api/auth/refresh` y la sesión continúa sin volver a iniciar sesión. Las renovaciones se serializan entre pestañas con la Web Locks API, para que dos pestañas no usen el mismo refresh token a la vez (la API lo interpretaría como un robo y cerraría la sesión).
+- Como la cookie es `SameSite=Strict`, el dashboard y la API deben estar en el mismo sitio: en Docker la API se consume por el mismo origen (`/api`), y en desarrollo `localhost:5173` y `localhost:3500` cuentan como el mismo sitio.
 - Las variables `VITE_*` son públicas en producción.
 - `src/router.ts` es generado y queda excluido de ESLint para no romperse cuando Generouted regenere la cabecera.
 - Los reintentos de React Query están desactivados globalmente; cada flujo debe decidir explícitamente si necesita reintentar.
@@ -370,16 +371,16 @@ Un commit solo puede crearse si los hooks de Husky y la validación del mensaje 
 El dashboard se compila con Node y lo sirve un nginx sin privilegios en el puerto `8080` del contenedor. No publica puertos: se expone a través del nginx global de [docker-containers](https://github.com/Loza64/docker-containers) (`proxy/nginx`) como `http://react-dashboard.localhost`, por la red `proxy_network`.
 
 ```text
-Navegador → react-dashboard.localhost → some-nginx → react-dashboard-app:8080   (archivos del dashboard)
-Navegador → api-rbac.localhost        → some-nginx → net-api-rbac:3500          (llamadas a la API)
+Navegador → react-dashboard.localhost/      → some-nginx → react-dashboard-app:8080   (archivos del dashboard)
+Navegador → react-dashboard.localhost/api/  → some-nginx → net-api-rbac:3500          (llamadas a la API)
 ```
 
-Requisitos: el nginx global corriendo (crea `proxy_network`) y la API con `http://react-dashboard.localhost` en sus orígenes CORS.
+El dashboard llama a la API por **su mismo origen**. Así la cookie del refresh token, que es `SameSite=Strict`, viaja sin problemas, y no hace falta CORS. Requisito: el nginx global corriendo (crea `proxy_network`) con la API levantada.
 
 ```powershell
 docker compose up -d --build
 ```
 
-Las variables `VITE_*` se insertan en el JavaScript **al compilar**, no al arrancar el contenedor: si cambias `VITE_API_SERVICE` o `VITE_SECRET_KEY`, hay que reconstruir la imagen con `--build`. `compose.yaml` fija `VITE_API_SERVICE=http://api-rbac.localhost` y toma `VITE_SECRET_KEY` del `.env`. Todo lo que empieza con `VITE_` termina visible en el navegador, así que no pongas ahí secretos reales.
+Las variables `VITE_*` se insertan en el JavaScript **al compilar**, no al arrancar el contenedor: si cambias `VITE_API_SERVICE` o `VITE_SECRET_KEY`, hay que reconstruir la imagen con `--build`. `compose.yaml` fija `VITE_API_SERVICE=http://react-dashboard.localhost` y toma `VITE_SECRET_KEY` del `.env`. Todo lo que empieza con `VITE_` termina visible en el navegador, así que no pongas ahí secretos reales.
 
 La imagen compila con `vite build`, sin el lint de `pnpm build`; el lint y la revisión de tipos quedan para el desarrollo y la CI.
