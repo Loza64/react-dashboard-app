@@ -1,11 +1,5 @@
-const LEGACY_STORAGE_KEYS = ['token', 'refreshToken']
-
 export default class SdkSettings {
   private accessToken: string | null = null
-
-  constructor() {
-    this.clearLegacyStorage()
-  }
 
   get apiService(): string {
     try {
@@ -40,14 +34,6 @@ export default class SdkSettings {
       return key
     } catch {
       throw new Error('Failed to get secretKey from environment')
-    }
-  }
-
-  private clearLegacyStorage() {
-    try {
-      LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key))
-    } catch {
-      return
     }
   }
 }
