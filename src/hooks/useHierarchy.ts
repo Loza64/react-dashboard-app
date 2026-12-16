@@ -59,8 +59,18 @@ export function useHierarchy() {
       return null
     }
 
+    const missingPermissions = (target: Role): string[] =>
+      (target.permissions ?? [])
+        .map((permission) => permission.name)
+        .filter((name) => !permissions.has(name))
+
+    const canAssignRole = (target: Role): boolean =>
+      canManageLevel(target.level) && missingPermissions(target).length === 0
+
     return {
       level,
+      canAssignRole,
+      missingPermissions,
       maxAssignableLevel,
       hasPermission: (name: string) => permissions.has(name),
       canManageLevel,

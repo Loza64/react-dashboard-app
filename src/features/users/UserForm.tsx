@@ -179,7 +179,7 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
         label="Rol"
         hint={
           canListRoles
-            ? `Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}).`
+            ? `Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}) y con permisos que tú tienes.`
             : 'Tu rol necesita el permiso "Ver roles" para elegir un rol.'
         }
       >
@@ -192,7 +192,9 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
               querySearch={(search) => ({ search })}
               renderOption={renderRole}
               disabled={!canListRoles}
-              isOptionDisabled={(role) => !hierarchy.canManageLevel(role.level)}
+              isOptionDisabled={(role) =>
+                role.id !== editUser?.role?.id && !hierarchy.canAssignRole(role)
+              }
               value={field.value}
               onChange={(value) =>
                 field.onChange(
