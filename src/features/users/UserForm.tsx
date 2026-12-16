@@ -175,37 +175,35 @@ export function UserForm({ userId, onSaved, onCancelled }: UserFormProps) {
         </FormField>
       )}
 
-      <FormField
-        label="Rol"
-        hint={
-          canListRoles
-            ? `Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}) y con permisos que tú tienes.`
-            : 'Tu rol necesita el permiso "Ver roles" para elegir un rol.'
-        }
-      >
-        <Controller
-          control={control}
-          name="role"
-          render={({ field }) => (
-            <SelectApi<Role>
-              service={roleService}
-              querySearch={(search) => ({ search })}
-              renderOption={renderRole}
-              disabled={!canListRoles}
-              isOptionDisabled={(role) =>
-                role.id !== editUser?.role?.id && !hierarchy.canAssignRole(role)
-              }
-              value={field.value}
-              onChange={(value) =>
-                field.onChange(
-                  Array.isArray(value) ? (value[0] ?? null) : value
-                )
-              }
-              placeholder="Selecciona un rol"
-            />
-          )}
-        />
-      </FormField>
+      {canListRoles && (
+        <FormField
+          label="Rol"
+          hint={`Solo puedes asignar roles de nivel menor al tuyo (${hierarchy.level}) y con permisos que tú tienes.`}
+        >
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <SelectApi<Role>
+                service={roleService}
+                querySearch={(search) => ({ search })}
+                renderOption={renderRole}
+                isOptionDisabled={(role) =>
+                  role.id !== editUser?.role?.id &&
+                  !hierarchy.canAssignRole(role)
+                }
+                value={field.value}
+                onChange={(value) =>
+                  field.onChange(
+                    Array.isArray(value) ? (value[0] ?? null) : value
+                  )
+                }
+                placeholder="Selecciona un rol"
+              />
+            )}
+          />
+        </FormField>
+      )}
 
       {isEditing && (
         <label className="form-toggle">

@@ -51,6 +51,7 @@ export default function UsersList() {
   const hierarchy = useHierarchy()
   const { can } = usePermissions()
   const canManage = can(permissions.users_manage)
+  const canCreate = canManage && can(permissions.roles_read)
 
   const onSearch = (value: string) => {
     setSearch(value)
@@ -176,7 +177,7 @@ export default function UsersList() {
     <>
       <Toolbar
         actions={
-          canManage && (
+          canCreate && (
             <Button variant="primary" onClick={openCreate}>
               <Plus size={16} />
               Nuevo usuario

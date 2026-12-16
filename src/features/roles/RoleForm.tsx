@@ -75,9 +75,13 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
     const payload: Partial<Role> = {
       name: values.name,
       active: values.active,
-      permissions: values.permissions.map(({ id }) => ({
-        id,
-      })) as Permissions[],
+      ...(canListPermissions
+        ? {
+            permissions: values.permissions.map(({ id }) => ({
+              id,
+            })) as Permissions[],
+          }
+        : {}),
       ...(fixedLevel ? {} : { level: values.level }),
     }
 
@@ -134,41 +138,38 @@ export function RoleForm({ roleId, onSaved, onCancelled }: RoleFormProps) {
         />
       </FormField>
 
-      <FormField
-        label="Permisos"
-        hint={
-          canListPermissions
-            ? 'Solo puedes otorgar permisos que tú tienes.'
-            : 'Tu rol necesita el permiso "Ver permisos" para asignarlos.'
-        }
-      >
-        <Controller
-          control={control}
-          name="permissions"
-          render={({ field }) => (
-            <SelectApi<Permissions>
-              multiple
-              service={permissionService}
-              querySearch={(search) => ({ search })}
-              queryParams={{ pageSize: 200 }}
-              renderOption={renderPermission}
-              disabled={!canListPermissions}
-              isOptionDisabled={(item) =>
-                !hierarchy.hasPermission(item.name) &&
-                !originalPermissions.has(item.id)
-              }
-              value={field.value}
-              onChange={(value) =>
-                field.onChange(
-                  Array.isArray(value) ? value : value ? [value] : []
-                )
-              }
-              placeholder="Selecciona permisos"
-              notFoundText="No se encontraron permisos"
-            />
-          )}
-        />
-      </FormField>
+      {canListPermissions && (
+        <FormField
+          label="Permisos"
+          hint="Solo puedes otorgar permisos que tú tienes."
+        >
+          <Controller
+            control={control}
+            name="permissions"
+            render={({ field }) => (
+              <SelectApi<Permissions>
+                multiple
+                service={permissionService}
+                querySearch={(search) => ({ search })}
+                queryParams={{ pageSize: 200 }}
+                renderOption={renderPermission}
+                isOptionDisabled={(item) =>
+                  !hierarchy.hasPermission(item.name) &&
+                  !originalPermissions.has(item.id)
+                }
+                value={field.value}
+                onChange={(value) =>
+                  field.onChange(
+                    Array.isArray(value) ? value : value ? [value] : []
+                  )
+                }
+                placeholder="Selecciona permisos"
+                notFoundText="No se encontraron permisos"
+              />
+            )}
+          />
+        </FormField>
+      )}
 
       <label className="form-toggle">
         <input type="checkbox" {...register('active')} />
