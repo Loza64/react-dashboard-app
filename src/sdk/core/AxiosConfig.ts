@@ -2,7 +2,7 @@ import { sdkSettings } from '@/sdk/core/SdkSettings'
 import { queryClient } from '@/config/queryClient'
 import axios, { type AxiosInstance, type AxiosError } from 'axios'
 import { toast } from 'react-toastify'
-import type SessionResponse from '@/sdk/model/response/SessionResponse'
+import type AccessTokenResponse from '@/sdk/model/response/AccessTokenResponse'
 import { readErrorMessage } from '@/utils/errorResponse'
 
 const DEFAULT_TIMEOUT_MS = 60_000
@@ -43,7 +43,7 @@ export const refreshAccessToken = (
     return refreshPromise
   }
   refreshPromise = withRefreshLock(async () => {
-    const { data } = await axios.post<SessionResponse>(
+    const { data } = await axios.post<AccessTokenResponse>(
       `${origin}/api/auth/refresh`,
       null,
       { withCredentials: true, timeout: DEFAULT_TIMEOUT_MS }
